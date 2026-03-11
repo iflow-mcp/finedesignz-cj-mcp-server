@@ -251,46 +251,110 @@ export async function getProgramTerms(params: {
 const ACCOUNTS_ENDPOINT = "https://accounts.api.cj.com/graphql";
 
 export async function getPromotionalProperties(params: {
-  companyId: string;
+  publisherId: string;
 }) {
   const query = `{
-    promotionalProperties(companyId: "${params.companyId}") {
-      id
-      name
-      type
-      status
-      primaryUrl
-      categories
-      promotionTypes
+    promotionalProperties(publisherId: "${params.publisherId}") {
+      nodes {
+        id
+        name
+        status
+        isPrimary
+        isImmutable
+        promotionalModels { type isPrimary description }
+        tags { name }
+        propertyTypeDetails {
+          type
+          ... on PromotionalPropertyWebsiteDetails { websiteUrl }
+          ... on PromotionalPropertySocialMediaDetails { socialMediaPlatform socialMediaHandle }
+          ... on PromotionalPropertyEmailDetails { emailAddress emailMailingListSize emailOpenRate }
+          ... on PromotionalPropertyMobileAppDetails { mobileAppName }
+          ... on PromotionalPropertyBrowserExtensionDetails { browserExtensionName browserExtensionDescription }
+          ... on PromotionalPropertyServicesAndToolsDetails { servicesAndToolsMarketingSiteUrl }
+          ... on PromotionalPropertyPaidDisplayAdsDetails { paidDisplayAdsDescription }
+          ... on PromotionalPropertyPaidSearchDetails { paidSearchEngineDescription }
+          ... on PromotionalPropertyOtherDetails { otherDescription }
+        }
+      }
     }
   }`;
   return graphql(ACCOUNTS_ENDPOINT, query);
 }
 
+// propertyType: WEBSITE | SOCIAL_MEDIA | EMAIL | MOBILE_APP | BROWSER_EXTENSION | SERVICES_AND_TOOLS | PAID_SEARCH_ENGINE | PAID_DISPLAY_ADS | OTHER
+// status: ACTIVE | ARCHIVED | TERMINATED
+// promotionalModelType: CONTENT_BLOG_MEDIA | COUPON_DEAL | LOYALTY_CASH_BACK | LOYALTY_NON_CASH_REWARDS | LOYALTY_CLOSED_USER_GROUP | TRADEMARK_BIDDING | INFLUENCER | PAY_PER_CALL | PRODUCT_COMPARISON_REVIEWS_DISCOVERY | OTHER
 export async function createPromotionalProperty(params: {
-  companyId: string;
+  publisherId: string;
   name: string;
-  type: string;
-  primaryUrl: string;
-  categories?: string[];
-  promotionTypes?: string[];
+  description?: string;
+  propertyType: string;
+  websiteUrl?: string;
+  socialMediaPlatform?: string;
+  socialMediaHandle?: string;
+  emailAddress?: string;
+  emailMailingListSize?: number;
+  emailOpenRate?: number;
+  mobileAppName?: string;
+  browserExtensionName?: string;
+  servicesAndToolsMarketingSiteUrl?: string;
+  paidDisplayAdsDescription?: string;
+  paidSearchEngineDescription?: string;
+  otherDescription?: string;
+  promotionalModels?: Array<{ type: string; isPrimary: boolean; description?: string }>;
+  tags?: string[];
+  status?: string;
+  isPrimary?: boolean;
 }) {
-  const args = [
-    `companyId: "${params.companyId}"`,
-    `name: "${params.name}"`,
-    `type: "${params.type}"`,
-    `primaryUrl: "${params.primaryUrl}"`,
-  ];
-  if (params.categories?.length) args.push(`categories: ${JSON.stringify(params.categories)}`);
-  if (params.promotionTypes?.length) args.push(`promotionTypes: ${JSON.stringify(params.promotionTypes)}`);
+  const typeDetails: string[] = [`type: ${params.propertyType}`];
+  if (params.websiteUrl) typeDetails.push(`websiteUrl: "${params.websiteUrl}"`);
+  if (params.socialMediaPlatform) typeDetails.push(`socialMediaPlatform: ${params.socialMediaPlatform}`);
+  if (params.socialMediaHandle) typeDetails.push(`socialMediaHandle: "${params.socialMediaHandle}"`);
+  if (params.emailAddress) typeDetails.push(`emailAddress: "${params.emailAddress}"`);
+  if (params.emailMailingListSize !== undefined) typeDetails.push(`emailMailingListSize: ${params.emailMailingListSize}`);
+  if (params.emailOpenRate !== undefined) typeDetails.push(`emailOpenRate: ${params.emailOpenRate}`);
+  if (params.mobileAppName) typeDetails.push(`mobileAppName: "${params.mobileAppName}"`);
+  if (params.browserExtensionName) typeDetails.push(`browserExtensionName: "${params.browserExtensionName}"`);
+  if (params.servicesAndToolsMarketingSiteUrl) typeDetails.push(`servicesAndToolsMarketingSiteUrl: "${params.servicesAndToolsMarketingSiteUrl}"`);
+  if (params.paidDisplayAdsDescription) typeDetails.push(`paidDisplayAdsDescription: "${params.paidDisplayAdsDescription}"`);
+  if (params.paidSearchEngineDescription) typeDetails.push(`paidSearchEngineDescription: "${params.paidSearchEngineDescription}"`);
+  if (params.otherDescription) typeDetails.push(`otherDescription: "${params.otherDescription}"`);
+
+  const modelsInput = (params.promotionalModels ?? [])
+    .map(m => `{ type: ${m.type}, isPrimary: ${m.isPrimary}${m.description ? `, description: "${m.description}"` : ""} }`)
+    .join(", ");
+  const tagsInput = (params.tags ?? []).map(t => `{ name: "${t}" }`).join(", ");
+  const status = params.status ?? "ACTIVE";
+  const isPrimary = params.isPrimary ?? false;
 
   const query = `mutation {
-    createPromotionalProperty(${args.join(", ")}) {
+    createPromotionalProperty(input: {
+      publisherId: "${params.publisherId}"
+      name: "${params.name}"
+      ${params.description ? `description: "${params.description}"` : ""}
+      status: ${status}
+      isPrimary: ${isPrimary}
+      promotionalModels: [${modelsInput}]
+      tags: [${tagsInput}]
+      propertyTypeDetails: { ${typeDetails.join(", ")} }
+    }) {
       id
       name
-      type
       status
-      primaryUrl
+      isPrimary
+      promotionalModels { type isPrimary description }
+      propertyTypeDetails {
+        type
+        ... on PromotionalPropertyWebsiteDetails { websiteUrl }
+        ... on PromotionalPropertySocialMediaDetails { socialMediaPlatform socialMediaHandle }
+        ... on PromotionalPropertyEmailDetails { emailAddress emailMailingListSize emailOpenRate }
+        ... on PromotionalPropertyMobileAppDetails { mobileAppName }
+        ... on PromotionalPropertyBrowserExtensionDetails { browserExtensionName }
+        ... on PromotionalPropertyServicesAndToolsDetails { servicesAndToolsMarketingSiteUrl }
+        ... on PromotionalPropertyPaidDisplayAdsDetails { paidDisplayAdsDescription }
+        ... on PromotionalPropertyPaidSearchDetails { paidSearchEngineDescription }
+        ... on PromotionalPropertyOtherDetails { otherDescription }
+      }
     }
   }`;
   return graphql(ACCOUNTS_ENDPOINT, query);
@@ -298,28 +362,43 @@ export async function createPromotionalProperty(params: {
 
 export async function updatePromotionalProperty(params: {
   id: string;
-  companyId: string;
+  publisherId: string;
   name?: string;
-  primaryUrl?: string;
-  categories?: string[];
-  promotionTypes?: string[];
+  description?: string;
+  status?: string;
+  isPrimary?: boolean;
+  promotionalModels?: Array<{ type: string; isPrimary: boolean; description?: string }>;
+  tags?: string[];
 }) {
-  const args = [
-    `id: "${params.id}"`,
-    `companyId: "${params.companyId}"`,
-  ];
-  if (params.name) args.push(`name: "${params.name}"`);
-  if (params.primaryUrl) args.push(`primaryUrl: "${params.primaryUrl}"`);
-  if (params.categories?.length) args.push(`categories: ${JSON.stringify(params.categories)}`);
-  if (params.promotionTypes?.length) args.push(`promotionTypes: ${JSON.stringify(params.promotionTypes)}`);
+  const modelsInput = params.promotionalModels
+    ? params.promotionalModels.map(m => `{ type: ${m.type}, isPrimary: ${m.isPrimary}${m.description ? `, description: "${m.description}"` : ""} }`).join(", ")
+    : undefined;
+  const tagsInput = params.tags ? params.tags.map(t => `{ name: "${t}" }`).join(", ") : undefined;
 
   const query = `mutation {
-    updatePromotionalProperty(${args.join(", ")}) {
+    updatePromotionalProperty(input: {
+      id: "${params.id}"
+      publisherId: "${params.publisherId}"
+      ${params.name ? `name: "${params.name}"` : ""}
+      ${params.description ? `description: "${params.description}"` : ""}
+      ${params.status ? `status: ${params.status}` : ""}
+      ${params.isPrimary !== undefined ? `isPrimary: ${params.isPrimary}` : ""}
+      ${modelsInput !== undefined ? `promotionalModels: [${modelsInput}]` : ""}
+      ${tagsInput !== undefined ? `tags: [${tagsInput}]` : ""}
+    }) {
       id
       name
-      type
       status
-      primaryUrl
+      isPrimary
+      promotionalModels { type isPrimary }
+      propertyTypeDetails {
+        type
+        ... on PromotionalPropertyWebsiteDetails { websiteUrl }
+        ... on PromotionalPropertySocialMediaDetails { socialMediaPlatform socialMediaHandle }
+        ... on PromotionalPropertyEmailDetails { emailAddress }
+        ... on PromotionalPropertyMobileAppDetails { mobileAppName }
+        ... on PromotionalPropertyOtherDetails { otherDescription }
+      }
     }
   }`;
   return graphql(ACCOUNTS_ENDPOINT, query);

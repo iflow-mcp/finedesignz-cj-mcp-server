@@ -138,9 +138,9 @@ function createServer() {
 
   server.tool(
     "cj_get_promotional_properties",
-    "Get all promotional properties (publisher websites/PIDs) for a company.",
+    "Get all promotional properties (publisher websites/PIDs) for a publisher.",
     {
-      companyId: z.string().describe("Company CID to get promotional properties for"),
+      publisherId: z.string().describe("Publisher company CID"),
     },
     async (params) => {
       try {
@@ -153,14 +153,32 @@ function createServer() {
 
   server.tool(
     "cj_create_promotional_property",
-    "Create a new promotional property (website/PID) for a publisher company.",
+    "Create a new promotional property for a publisher. propertyType must be one of: WEBSITE, SOCIAL_MEDIA, EMAIL, MOBILE_APP, BROWSER_EXTENSION, SERVICES_AND_TOOLS, PAID_SEARCH_ENGINE, PAID_DISPLAY_ADS, OTHER.",
     {
-      companyId: z.string().describe("Company CID"),
+      publisherId: z.string().describe("Publisher company CID"),
       name: z.string().describe("Property name"),
-      type: z.string().describe("Property type, e.g. 'Content', 'Coupon', 'Email', 'Search', 'Social'"),
-      primaryUrl: z.string().describe("Primary URL of the property"),
-      categories: z.array(z.string()).optional().describe("Content categories"),
-      promotionTypes: z.array(z.string()).optional().describe("Promotion types"),
+      description: z.string().optional().describe("Property description"),
+      propertyType: z.string().describe("WEBSITE | SOCIAL_MEDIA | EMAIL | MOBILE_APP | BROWSER_EXTENSION | SERVICES_AND_TOOLS | PAID_SEARCH_ENGINE | PAID_DISPLAY_ADS | OTHER"),
+      websiteUrl: z.string().optional().describe("Website URL (for WEBSITE type)"),
+      socialMediaPlatform: z.string().optional().describe("Social platform enum (for SOCIAL_MEDIA type)"),
+      socialMediaHandle: z.string().optional().describe("Social handle (for SOCIAL_MEDIA type)"),
+      emailAddress: z.string().optional().describe("Email address (for EMAIL type)"),
+      emailMailingListSize: z.number().optional().describe("Mailing list size (for EMAIL type)"),
+      emailOpenRate: z.number().optional().describe("Open rate 0-1 (for EMAIL type)"),
+      mobileAppName: z.string().optional().describe("App name (for MOBILE_APP type)"),
+      browserExtensionName: z.string().optional().describe("Extension name (for BROWSER_EXTENSION type)"),
+      servicesAndToolsMarketingSiteUrl: z.string().optional().describe("Marketing site URL (for SERVICES_AND_TOOLS type)"),
+      paidDisplayAdsDescription: z.string().optional().describe("Description (for PAID_DISPLAY_ADS type)"),
+      paidSearchEngineDescription: z.string().optional().describe("Description (for PAID_SEARCH_ENGINE type)"),
+      otherDescription: z.string().optional().describe("Description (for OTHER type)"),
+      promotionalModels: z.array(z.object({
+        type: z.string().describe("CONTENT_BLOG_MEDIA | COUPON_DEAL | LOYALTY_CASH_BACK | LOYALTY_NON_CASH_REWARDS | LOYALTY_CLOSED_USER_GROUP | TRADEMARK_BIDDING | INFLUENCER | PAY_PER_CALL | PRODUCT_COMPARISON_REVIEWS_DISCOVERY | OTHER"),
+        isPrimary: z.boolean().describe("Whether this is the primary promotional model"),
+        description: z.string().optional(),
+      })).optional().describe("Promotional models for this property"),
+      tags: z.array(z.string()).optional().describe("Tag names"),
+      status: z.string().optional().describe("ACTIVE | ARCHIVED | TERMINATED (default: ACTIVE)"),
+      isPrimary: z.boolean().optional().describe("Whether this is the primary property (default: false)"),
     },
     async (params) => {
       try {
@@ -176,11 +194,18 @@ function createServer() {
     "Update an existing promotional property.",
     {
       id: z.string().describe("Promotional property ID"),
-      companyId: z.string().describe("Company CID"),
+      publisherId: z.string().describe("Publisher company CID"),
       name: z.string().optional().describe("New property name"),
-      primaryUrl: z.string().optional().describe("New primary URL"),
-      categories: z.array(z.string()).optional().describe("New content categories"),
-      promotionTypes: z.array(z.string()).optional().describe("New promotion types"),
+      description: z.string().optional().describe("New description"),
+      websiteUrl: z.string().optional().describe("New website URL"),
+      status: z.string().optional().describe("ACTIVE | ARCHIVED | TERMINATED"),
+      isPrimary: z.boolean().optional().describe("Set as primary property"),
+      promotionalModels: z.array(z.object({
+        type: z.string(),
+        isPrimary: z.boolean(),
+        description: z.string().optional(),
+      })).optional().describe("New promotional models"),
+      tags: z.array(z.string()).optional().describe("New tag names"),
     },
     async (params) => {
       try {
